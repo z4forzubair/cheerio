@@ -112,6 +112,24 @@ describe('decodeStream', () => {
 
     expect($.html()).toBe(TEST_HTML);
   });
+
+  it('should not write to the `encoding` options', async () => {
+    const options = { encoding: {} };
+    const xml = getPromise();
+    cheerio
+      .decodeStream({ ...options, xml: true }, xml.cb)
+      .end(Buffer.from('<a/>'));
+    await xml.promise;
+
+    const html = getPromise();
+    cheerio
+      .decodeStream(options, html.cb)
+      .end(Buffer.from('<p>\u{E9}</p>', 'latin1'));
+    const $ = await html.promise;
+
+    expect($('p').text()).toBe('\u{E9}');
+    expect(options.encoding).toStrictEqual({});
+  });
 });
 
 describe('fromURL', () => {
@@ -171,6 +189,17 @@ describe('fromURL', () => {
     expect($.html()).toBe(
       `<html><head></head><body>${TEST_HTML}</body></html>`,
     );
+  });
+
+  it('should not write to the `encoding` options', async () => {
+    const port = await createTestServer(
+      'text/html; charset=utf-16le',
+      TEST_HTML_UTF16,
+    );
+    const encoding = {};
+    await cheerio.fromURL(`http://localhost:${port}`, { encoding });
+
+    expect(encoding).toStrictEqual({});
   });
 
   it('should parse XML based on Content-Type', async () => {

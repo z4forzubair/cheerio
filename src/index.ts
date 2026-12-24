@@ -170,9 +170,11 @@ export function decodeStream(
   options: DecodeStreamOptions,
   cb: (err: Error | null | undefined, $: CheerioAPI) => void,
 ): Writable {
-  const { encoding = {}, ...cheerioOptions } = options;
+  const { encoding: snifferOptions, ...cheerioOptions } = options;
   const opts = flattenOptions(cheerioOptions);
 
+  // Copy the options, to not change the caller's object
+  const encoding = { ...snifferOptions };
   // Set the default encoding to UTF-8 for XML mode
   encoding.defaultEncoding ??= opts?.xmlMode ? 'utf8' : 'windows-1252';
 
@@ -227,7 +229,7 @@ export async function fromURL(
 ): Promise<CheerioAPI> {
   const {
     requestOptions = defaultRequestOptions,
-    encoding = {},
+    encoding,
     ...cheerioOptions
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
@@ -265,10 +267,6 @@ export async function fromURL(
           );
         }
 
-        // Forward the charset from the header to the decodeStream.
-        encoding.transportLayerEncodingLabel =
-          mimeType.parameters.get('charset');
-
         /*
          * If we allow redirects, we will have entries in the history.
          * The last entry will be the final URL.
@@ -284,7 +282,11 @@ export async function fromURL(
         const baseURI = history?.at(-1) ?? urlObject;
 
         const opts: DecodeStreamOptions = {
-          encoding,
+          // Forward the charset from the header to the decodeStream.
+          encoding: {
+            ...encoding,
+            transportLayerEncodingLabel: mimeType.parameters.get('charset'),
+          },
           // Set XML mode based on the MIME type.
           xmlMode: mimeType.isXML(),
           baseURI,
